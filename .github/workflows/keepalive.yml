@@ -1,0 +1,22 @@
+name: Keep Supabase awake
+
+# Free Supabase projects pause after about a week without activity.
+# This pings the database twice a week. Needs two repository secrets (see README):
+# SUPABASE_URL and SUPABASE_ANON_KEY. Without them it does nothing.
+on:
+  schedule:
+    - cron: "0 3 * * 1,4"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    env:
+      SB_URL: ${{ secrets.SUPABASE_URL }}
+      SB_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+    steps:
+      - name: Ping database
+        run: |
+          if [ -z "$SB_URL" ] || [ -z "$SB_KEY" ]; then echo "Secrets not set, skipping."; exit 0; fi
+          curl -fsS "$SB_URL/rest/v1/live?select=id&limit=1" -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY" > /dev/null
+          echo "Database pinged."

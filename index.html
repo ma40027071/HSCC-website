@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hit Squad Cricket Club</title>
+<meta name="description" content="Hit Squad Cricket Club: players, stats, matches, nets and live scores.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<div class="sample" id="demoBar" hidden>Demo mode: sample data saved only in this browser. Connect Supabase (see README) to go live.</div>
+<header><div class="wrap bar">
+  <a class="brand" href="#home" aria-label="Home"><img src="assets/logo.svg" alt=""><span>Hit Squad</span></a>
+  <nav id="nav">
+    <a href="#home" data-k="home">Home</a>
+    <a href="#players" data-k="players">Players</a>
+    <a href="#matches" data-k="matches">Matches</a>
+    <a href="#leaders" data-k="leaders">Stats</a>
+    <a href="#nets" data-k="nets">Nets</a>
+    <a href="#live" data-k="live">Live<i id="liveDot" hidden></i></a>
+  </nav>
+</div></header>
+<main class="wrap" id="app"><div class="empty">Loading...</div></main>
+<footer class="wrap" id="foot"></footer>
+
+<script src="js/config.js"></script>
+<script src="js/util.js"></script>
+<script src="js/demo-data.js"></script>
+<script src="js/db.js"></script>
+<script src="js/stats.js"></script>
+<script src="js/site.js"></script>
+</body>
+</html>
