@@ -28,9 +28,11 @@ const DB = (() => {
   /* match: app format <-> database row */
   const matchToRow = m => ({ id: m.id, played_on: m.date, opponent: m.opp, venue: m.venue || "", overs: m.overs, bat_first: !!m.batFirst,
     extras: m.extras || 0, our_overs: String(m.ourOvers || ""), opp_runs: m.oppScore.runs, opp_wkts: m.oppScore.wkts, opp_overs: String(m.oppScore.overs),
-    bat: m.bat, bowl: m.bowl, source: m.source || "hscc" });
+    bat: m.bat, bowl: m.bowl, source: m.source || "hscc",
+    format: m.format || "Club", extra: { field: m.field || [], parts: m.parts || [], xi: m.xi || [] } });
   const rowToMatch = r => ({ id: r.id, date: r.played_on, opp: r.opponent, venue: r.venue, overs: r.overs, batFirst: r.bat_first, extras: r.extras,
-    ourOvers: r.our_overs, oppScore: { runs: r.opp_runs, wkts: r.opp_wkts, overs: r.opp_overs }, bat: r.bat || [], bowl: r.bowl || [], source: r.source });
+    ourOvers: r.our_overs, oppScore: { runs: r.opp_runs, wkts: r.opp_wkts, overs: r.opp_overs }, bat: r.bat || [], bowl: r.bowl || [], source: r.source,
+    format: r.format || "Club", field: (r.extra && r.extra.field) || [], parts: (r.extra && r.extra.parts) || [], xi: (r.extra && r.extra.xi) || [] });
 
   const PLAYER_FIELDS = ["name", "jersey", "role", "bat_hand", "bowl_arm", "bowl_style", "photo_url", "bio", "is_captain", "is_vc", "stumps_url", "cricheroes_url", "active"];
   const pick = (o, keys) => Object.fromEntries(keys.filter(k => o[k] !== undefined).map(k => [k, o[k]]));

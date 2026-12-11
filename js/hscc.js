@@ -45,6 +45,7 @@ function setup() {
   <div class="card"><label>Opponent</label><input id="opp" placeholder="Team name">
   <label>Venue</label><input id="ven" placeholder="Ground name">
   <div class="cols"><div><label>Date</label><input id="dt" type="date" value="${U.today()}"></div><div><label>Overs</label><input id="ov" type="number" inputmode="numeric" value="20" min="1" max="50"></div></div>
+  <label>Format</label><select id="fm">${["T10", "T20", "Club", "ODI", "Test"].map(f => `<option${f === "Club" ? " selected" : ""}>${f}</option>`).join("")}</select>
   <label>Who bats first?</label><select id="bf"><option value="1">${esc(TEAM)} bats first</option><option value="0">Opponent bats first</option></select>
   <label>Playing XI (tap to select)</label><div class="chips" id="xi" style="display:flex;flex-wrap:wrap;gap:6px"></div>
   <label>Live video link (optional)</label><input id="lv" placeholder="https://youtube.com/live/...">
@@ -58,7 +59,7 @@ function setup() {
     if (!(overs >= 1)) return $("#err").textContent = "Enter overs";
     if (sel.size < 3) return $("#err").textContent = "Select at least 3 players";
     const bf = $("#bf").value === "1", lv = $("#lv").value.trim();
-    M = { id: U.uid(), date: $("#dt").value || U.today(), opp, venue: $("#ven").value.trim(), overs, xi: ROSTER.filter(p => sel.has(p.id)).map(p => p.id),
+    M = { id: U.uid(), format: $("#fm").value, date: $("#dt").value || U.today(), opp, venue: $("#ven").value.trim(), overs, xi: ROSTER.filter(p => sel.has(p.id)).map(p => p.id),
       liveUrl: U.safeUrl(lv), status: "live", cur: 0, innings: [E.newInnings(bf ? "us" : "opp"), E.newInnings(bf ? "opp" : "us")] };
     hist = []; await ensure(); save(); publish(); render();
   };
@@ -98,6 +99,7 @@ async function wicketBtn() {
     const inn = M.innings[M.cur], us = inn.side === "us";
     let kinds = ["Bowled", "Caught", "LBW", "Run out", "Stumped", "Hit wicket"];
     if (mod === "nb" || mod === "b" || mod === "lb") kinds = ["Run out"]; else if (mod === "wd") kinds = ["Stumped", "Run out", "Hit wicket"];
+    if (E.freeHit(inn)) kinds = ["Run out"]; /* free hit: only run out */
     const kind = await pick("How out?", kinds.map(k => ({ id: k, label: k })));
     if (!kind) return;
     let who = null, runs = 0;
@@ -106,13 +108,18 @@ async function wicketBtn() {
       if (kind === "Run out" && inn.non) { who = await pick("Who is out?", opt([inn.striker, inn.non])); if (!who) return; }
     }
     if (kind === "Run out") { const r = await pick("Runs completed?", [0, 1, 2, 3].map(x => ({ id: String(x), label: String(x) }))); if (r === null) return; runs = +r; }
+    let by = null;
+    if (!us && (kind === "Caught" || kind === "Stumped" || kind === "Run out")) {
+      const q = { Caught: "Who took the catch?", Stumped: "Who stumped?", "Run out": "Who made the run out?" }[kind];
+      const r = await pick(q, [...opt(M.xi), { id: "-", label: "Not sure / skip" }], false); by = r === "-" ? null : r;
+    }
     let newBat = null;
     if (us) {
       const left = M.xi.filter(id => !inn.order.includes(id));
       if (left.length && E.summ(inn).wkts + 1 < E.maxWk(M, inn)) newBat = await pick("New batter", opt(left), false);
     }
     snapshot();
-    const b = { bat: 0, ex: mod, exn: 0, wk: { kind, who }, newBat };
+    const b = { bat: 0, ex: mod, exn: 0, wk: { kind, who, by }, newBat };
     if (mod === "wd" || mod === "b" || mod === "lb") b.exn = runs; else b.bat = runs;
     mod = null; E.commit(M, b); await afterBall();
   } finally { busy = false; }
@@ -130,9 +137,21 @@ async function finishMatch() {
   try { await DB.matches.save(row); await DB.live.clear(); store(null); }
   catch (e) { if (btn) { btn.disabled = false; btn.textContent = "Save failed. Tap to retry"; } $("#sync").textContent = e.message || "Could not save"; return; }
   $("#app").innerHTML = `<div class="card"><div class="bigtxt ${res.out}">${esc(res.text)}</div><p class="sub">${esc(TEAM)} vs ${esc(M.opp)}</p>
-    <p class="msg">Match saved. Scorecard and player stats are now on the website.</p>
+    ${summaryHtml()}<p class="msg">Match saved. Scorecard and player stats are now on the website.</p>
     <button class="btn" id="nw">New match</button><a href="../#matches" class="btn alt" style="display:block;text-align:center;color:var(--text)">View website</a></div>`;
   $("#nw").onclick = () => { M = null; hist = []; setup(); };
+}
+/* Short match summary shown after saving: fall of wickets, partnerships, top performers */
+function summaryHtml() {
+  try {
+    const p = E.pub(M, nameOf), us = p.innings.find(i => i.side === "us"), opp = p.innings.find(i => i.side === "opp");
+    const fow = f => f.map(x => `${x.score}-${x.wk} (${x.who ? esc(x.who) + ", " : ""}${E.ov(x.legal)} ov)`).join(" &middot; ") || "None";
+    const best = [...p.card.bat].sort((a, b) => b.r - a.r)[0], bowl = [...p.card.bowl].sort((a, b) => b.w - a.w || a.r - b.r)[0];
+    const part = [...p.part].sort((a, b) => b.runs - a.runs)[0];
+    return `<div class="sub" style="text-align:left;margin:10px 0"><b>${esc(TEAM)}</b> ${us.runs}/${us.wkts} &middot; <b>${esc(M.opp)}</b> ${opp.runs}/${opp.wkts}<br>
+      Top bat: ${best ? esc(best.name) + " " + best.r + " (" + best.b + ")" : "-"}<br>Top bowler: ${bowl ? esc(bowl.name) + " " + bowl.w + "/" + bowl.r : "-"}<br>
+      Best partnership: ${part ? esc(part.a) + " & " + esc(part.b) + " " + part.runs + " (" + part.balls + ")" : "-"}<br>Fall of wickets (${esc(TEAM)}): ${fow(us.fow)}</div>`;
+  } catch (e) { return ""; }
 }
 async function abandon() { if (await pick("Discard this match? Nothing will be saved.", [{ id: "y", label: "Yes, discard" }]) !== "y") return; try { await DB.live.clear(); } catch (e) {} store(null); M = null; hist = []; setup(); }
 
@@ -164,7 +183,7 @@ function render() {
   }
   $("#app").innerHTML = head + `<div class="card">
     <div class="sub">${us ? esc(TEAM) : esc(M.opp)} batting &middot; innings ${M.cur + 1}</div>
-    <div class="score"><b>${s.runs}/${s.wkts}</b><span>${E.ov(s.legal)} / ${M.overs} ov &middot; CRR ${crr}</span></div>${need}
+    <div class="score"><b>${s.runs}/${s.wkts}</b><span>${E.ov(s.legal)} / ${M.overs} ov &middot; CRR ${crr}</span></div>${need}${!inn.done && E.freeHit(inn) ? '<div class="need" style="color:var(--acc)">FREE HIT: only run out is possible</div>' : ""}
     <div style="margin-top:10px">${lines}</div><div class="over">${chips}</div></div>` + body +
     `<div class="mini3" style="grid-template-columns:1fr"><button id="ab">Discard match</button></div><div class="sub" id="sync" style="margin-top:12px;text-align:center">${DB.demo ? "Demo mode (this browser only)" : "Live sync on"}</div>`;
   document.querySelectorAll("[data-r]").forEach(b => b.onclick = () => runBtn(+b.dataset.r));
